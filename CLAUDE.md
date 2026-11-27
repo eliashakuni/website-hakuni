@@ -26,6 +26,7 @@ pnpm --filter scramble lint
 pnpm --filter scramble db:generate   # drizzle-kit generate, after editing lib/db/schema.ts
 pnpm --filter scramble db:migrate    # apply migrations (needs POSTGRES_URL_NON_POOLING)
 pnpm words:project   # scramble: regenerate lib/data from maintenance-scripts/*-all-words.json
+pnpm minpoints:project  # scramble: re-measure MIN_POINTS into lib/data/min-points.json (~1 min)
 ```
 
 There is no test suite. Check work with lint and a build.
@@ -58,7 +59,7 @@ Next config of note (`next.config.ts`): `cacheComponents`, `partialPrefetching`,
 
 ### Plane ("board") generation and the API
 - `GET /api/plane?lang=..&size=..&mode=..` (`app/api/plane/route.ts`) returns `{ plane, wordList, slugs?, tries, points, longWord? }`.
-- `lib/generatePlane.ts` builds random grids from weighted letters (`lib/letters.ts`) and finds every word with a DFS pruned by prefix binary search (`lib/binarySearch.ts`). It retries until the grid reaches `MIN_POINTS[size][lang]`, up to `MAX_TRIES` = 500, and keeps the best attempt. In `longWord` mode it places the word with `lib/randomPath.ts` (randomised backtracking with reachability pruning and Warnsdorff ordering) and doesn't retry.
+- `lib/generatePlane.ts` builds random grids from weighted letters (`lib/letters.ts`) and finds every word with a DFS pruned by prefix binary search (`lib/binarySearch.ts`). In `standard` mode it retries until the grid reaches `MIN_POINTS[size][lang]`, up to `MAX_TRIES` = 1000, and keeps the best attempt. `MIN_POINTS` comes from `lib/data/min-points.json`. That file holds the top-1% cut-off of 10,000 single random boards per size and language, measured by `maintenance-scripts/min-points.ts` (run with tsx over worker threads). Re-run it after the word data changes. In `longWord` mode it places the word with `lib/randomPath.ts` (randomised backtracking with reachability pruning and Warnsdorff ordering) and doesn't retry.
 - `lib/planePool.ts` keeps `POOL_SIZE` = 3 pre-generated planes per language+size+mode in Postgres. A request claims a `ready` row atomically (`FOR UPDATE SKIP LOCKED`) and regenerates it afterwards with `after()`. Rows stuck in `used` for over a minute are healed. Top-ups are serialised with an advisory lock.
 - If `POSTGRES_URL` is unset or the DB fails, the route generates a plane directly. The app works locally without a database.
 
@@ -70,6 +71,7 @@ Next config of note (`next.config.ts`): `cacheComponents`, `partialPrefetching`,
 - `{lang}/{size}/words.json`: the words that fit on that board size, **sorted by UTF-16 code unit (plain `.sort()`)**, not by locale order. The binary search depends on this.
 - `{lang}/{size}/letters.json`: `{ letters, cumulative }` letter frequencies used for weighted random tiles.
 - `{lang}/{size}/longest-words.json`: the longest words that fit on that board size (at most size² letters), for the `longWord` mode: at least 3000 of them, and always every word down to size² − 2 letters (`LONG_WORD_SPAN`).
+- `min-points.json`: `MIN_POINTS` per size and language (see above).
 - `en/slugs.json`: word → dictionary.com slug, only where they differ. It's used for result links (`dictionaryUrl` in `rules.ts`, imported in `lib/dictionary.ts`).
 - These files are generated. Don't edit them by hand. To regenerate, put the `{fi,sv,en}-all-words.json` inputs in `maintenance-scripts/` and run `node maintenance-scripts/fix-word-files.mjs`. It resolves paths from its own location, so it works from any directory, and writes into `lib/data/`.
 - `maintenance-scripts/` holds the script and its raw inputs, which the app doesn't use.
