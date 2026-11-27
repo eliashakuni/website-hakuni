@@ -3,7 +3,7 @@ export type BoardSize = (typeof BOARD_SIZES)[number];
 
 export const DEFAULT_BOARD_SIZE: BoardSize = "standard";
 
-/** Tiles per side. Keep in sync with BOARD_SIZES in lib/data/fix-word-files.mjs. */
+/** Tiles per side. Keep in sync with BOARD_SIZES in maintenance-scripts/fix-word-files.mjs. */
 export const BOARD_DIMENSIONS: Record<BoardSize, number> = {
   standard: 4,
   large: 5,

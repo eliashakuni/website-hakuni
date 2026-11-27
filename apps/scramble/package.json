@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "words:generate": "node maintenance-scripts/fix-word-files.mjs"
   },
   "dependencies": {
     "browserslist": "^4.29.6",

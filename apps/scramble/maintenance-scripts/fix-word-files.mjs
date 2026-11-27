@@ -1,6 +1,8 @@
-// Requires fi-all-words.json, sv-all-words.json and en-all-words.json
+// Reads fi-all-words.json, sv-all-words.json and en-all-words.json from this folder
+// and writes into ../lib/data/. Paths are relative to this file, so it can be run
+// from anywhere: node maintenance-scripts/fix-word-files.mjs
 //
-// Writes, for each language:
+// Writes, for each language, under lib/data/:
 //   [language]/[size]/words.json    – words that fit on a board of that size, sorted
 //                                     by UTF-16 code unit (plain .sort()), the order
 //                                     the game's binary search expects
@@ -11,6 +13,10 @@
 //                                     LONG_WORD_SPAN letters shorter than the tile count
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+
+const INPUT_DIR = fileURLToPath(new URL(".", import.meta.url));
+const OUTPUT_DIR = fileURLToPath(new URL("../lib/data/", import.meta.url));
 
 const LANGUAGES = ["fi", "sv", "en"];
 
@@ -92,7 +98,7 @@ const longestWords = (words, min, minLength) => {
 async function main() {
   for (const language of LANGUAGES) {
     const words = JSON.parse(
-      await readFile(`${language}-all-words.json`, "utf8"),
+      await readFile(`${INPUT_DIR}${language}-all-words.json`, "utf8"),
     );
 
     console.log(`Processing language: ${language}`);
@@ -105,7 +111,9 @@ async function main() {
     for (const [name, size] of Object.entries(BOARD_SIZES)) {
       // A word can use every tile once, so it can be at most size² letters long.
       const maxLength = size * size;
-      const dir = `${language}/${name}`;
+      const dir = `${OUTPUT_DIR}${language}/${name}`;
+      // For the log: the path from the app root.
+      const shownDir = `lib/data/${language}/${name}`;
 
       const boardWords = sortedWords.filter((word) => word.length <= maxLength);
 
@@ -114,7 +122,7 @@ async function main() {
       await writeJson(`${dir}/letters.json`, countLetters(boardWords));
 
       console.log(
-        `  ${name} (${size}×${size}): saved ${boardWords.length} words to ${dir}/words.json ` +
+        `  ${name} (${size}×${size}): saved ${boardWords.length} words to ${shownDir}/words.json ` +
           `(filtered out ${words.length - boardWords.length}).`,
       );
 
@@ -130,7 +138,7 @@ async function main() {
 
       console.log(
         `    Saved ${longest.length} longest words (${shortestIncluded}–${maxLength} letters) ` +
-          `to ${dir}/longest-words.json.`,
+          `to ${shownDir}/longest-words.json.`,
       );
     }
   }

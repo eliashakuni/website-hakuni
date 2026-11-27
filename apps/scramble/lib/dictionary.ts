@@ -1,5 +1,5 @@
 import type { BoardSize } from "./boardSizes";
-import enSlugs from "./data/en-slugs.json";
+import enSlugs from "./data/en/slugs.json";
 import enHuge from "./data/en/huge/words.json";
 import enLarge from "./data/en/large/words.json";
 import enStandard from "./data/en/standard/words.json";

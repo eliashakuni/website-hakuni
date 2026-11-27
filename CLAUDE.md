@@ -25,6 +25,7 @@ pnpm build:project   # scramble production build
 pnpm --filter scramble lint
 pnpm --filter scramble db:generate   # drizzle-kit generate, after editing lib/db/schema.ts
 pnpm --filter scramble db:migrate    # apply migrations (needs POSTGRES_URL_NON_POOLING)
+pnpm words:project   # scramble: regenerate lib/data from maintenance-scripts/*-all-words.json
 ```
 
 There is no test suite. Check work with lint and a build.
@@ -69,12 +70,13 @@ Next config of note (`next.config.ts`): `cacheComponents`, `partialPrefetching`,
 - `{lang}/{size}/words.json`: the words that fit on that board size, **sorted by UTF-16 code unit (plain `.sort()`)**, not by locale order. The binary search depends on this.
 - `{lang}/{size}/letters.json`: `{ letters, cumulative }` letter frequencies used for weighted random tiles.
 - `{lang}/{size}/longest-words.json`: the longest words that fit on that board size (at most size² letters), for the `longWord` mode: at least 3000 of them, and always every word down to size² − 2 letters (`LONG_WORD_SPAN`).
-- `en-slugs.json`: word → dictionary.com slug, only where they differ. It's used for result links (`dictionaryUrl` in `rules.ts`).
-- These files are generated. Don't edit them by hand. To regenerate, put the `{fi,sv,en}-all-words.json` inputs in `lib/data/` and run `node fix-word-files.mjs` **from inside `lib/data/`**, because it uses relative paths.
-- `BOARD_SIZES` in `fix-word-files.mjs` must match `BOARD_DIMENSIONS` in `lib/boardSizes.ts`.
+- `en/slugs.json`: word → dictionary.com slug, only where they differ. It's used for result links (`dictionaryUrl` in `rules.ts`, imported in `lib/dictionary.ts`).
+- These files are generated. Don't edit them by hand. To regenerate, put the `{fi,sv,en}-all-words.json` inputs in `maintenance-scripts/` and run `node maintenance-scripts/fix-word-files.mjs`. It resolves paths from its own location, so it works from any directory, and writes into `lib/data/`.
+- `maintenance-scripts/` holds the script and its raw inputs, which the app doesn't use.
+- `BOARD_SIZES` in `maintenance-scripts/fix-word-files.mjs` must match `BOARD_DIMENSIONS` in `lib/boardSizes.ts`.
 
 ### Word data pipeline (`local-files/`, not in git)
-`fetch-*.mjs` scrape the source dictionaries (Kielitoimiston sanakirja for fi, SAOL for sv, dictionary.com/Cambridge for en). The `*-word-cleaner.mjs` scripts then normalise the lists into the `*-all-words.json` inputs and `en-slugs.json`, which go into `apps/scramble/lib/data/`.
+`fetch-*.mjs` scrape the source dictionaries (Kielitoimiston sanakirja for fi, SAOL for sv, dictionary.com/Cambridge for en). The `*-word-cleaner.mjs` scripts then normalise the lists into the `*-all-words.json` inputs, which go into `apps/scramble/maintenance-scripts/`, and `slugs.json`, which goes into `apps/scramble/lib/data/en/`.
 
 ### Styling
 - Tailwind 4, with theme colours and fonts as CSS variables in `app/globals.css` (light and dark via `prefers-color-scheme`). Layout classes such as `.game-screen`, `.board` and `.tile` are also there.

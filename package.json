@@ -8,7 +8,8 @@
     "dev:site": "pnpm --filter main-site dev",
     "build:site": "pnpm --filter main-site build",
     "dev:project": "pnpm --filter scramble dev",
-    "build:project": "pnpm --filter scramble build"
+    "build:project": "pnpm --filter scramble build",
+    "words:project": "pnpm --filter scramble words:generate"
   },
   "author": "Elias Hakuni",
   "license": "ISC",
