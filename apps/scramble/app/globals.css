@@ -152,7 +152,23 @@
   height: 100dvh;
 }
 
-.area-stats { grid-area: stats; }
+.area-stats {
+  grid-area: stats;
+  /* Its height comes from the grid, so it can be queried. */
+  container: stats / size;
+}
+
+/* A short stats panel tightens its lines before it has to scroll. */
+@container stats (max-height: 9rem) {
+  .stats-lines {
+    gap: 0;
+    line-height: 1.15;
+  }
+
+  .stats-lines > * {
+    margin-top: 0;
+  }
+}
 .area-list { grid-area: list; }
 .area-word { grid-area: word; }
 .area-board { grid-area: board; }

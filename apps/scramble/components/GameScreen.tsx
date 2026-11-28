@@ -17,17 +17,20 @@ import { Board } from "./Board";
 import { buttonClass } from "./buttonClass";
 import { GameMenu } from "./GameMenu";
 import { panelClass } from "./panelClass";
-import { StatsPanel } from "./StatsPanel";
+import { MenuIcon, StatsPanel } from "./StatsPanel";
 import { Timer } from "./Timer";
 
 export function GameScreen() {
   const t = useTranslations("game");
+  const tMenu = useTranslations("menu");
   const router = useRouter();
   const { state, store } = useGame();
   const game = state?.game ?? null;
 
   const [path, setPath] = useState<Position[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
+  // On short portrait screens the menu button moves from the stats panel into the word bar.
+  const [menuFitsInStats, setMenuFitsInStats] = useState(true);
   const wordRef = useRef<HTMLParagraphElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const longWordRef = useRef<HTMLDivElement>(null);
@@ -124,7 +127,11 @@ export function GameScreen() {
 
   return (
     <div className="screen game-screen">
-      <StatsPanel game={game} onOpenMenu={() => setMenuOpen(true)}>
+      <StatsPanel
+        game={game}
+        onOpenMenu={() => setMenuOpen(true)}
+        onMenuFitChange={setMenuFitsInStats}
+      >
         {finished ? null : <Timer deadline={game.deadline} onExpire={store.finish} />}
       </StatsPanel>
 
@@ -154,6 +161,16 @@ export function GameScreen() {
       </div>
 
       <div className="area-word relative flex items-center justify-center rounded-2xl border-4 border-panel bg-word-bar">
+        {menuFitsInStats ? null : (
+          <button
+            aria-label={tMenu("open")}
+            title={tMenu("open")}
+            className="absolute inset-y-0 left-0 flex aspect-square items-center justify-center text-ink-soft transition-colors hover:text-ink"
+            onClick={() => setMenuOpen(true)}
+          >
+            <MenuIcon className="size-6 sm:size-7" />
+          </button>
+        )}
         <p ref={wordRef} aria-live="polite" className="text-3xl leading-none sm:text-4xl">
           {word}
         </p>
