@@ -1,11 +1,11 @@
 import { hasLongerWordWithPrefix, hasWord } from "./binarySearch";
 import { BOARD_DIMENSIONS, type BoardSize } from "./boardSizes";
 import minPoints from "./data/min-points.json";
-import { getDictionary } from "./dictionary";
+import { type Dictionary, loadDictionary } from "./dictionary";
 import type { GameMode } from "./gameModes";
 import type { Language } from "./languages";
 import { MIN_WORD_LENGTH } from "./game/rules";
-import { randomLetter } from "./letters";
+import { type LetterTable, loadLetterTable, randomLetter } from "./letters";
 import { randomLongWord } from "./longWords";
 import { randomPath } from "./randomPath";
 
@@ -31,19 +31,32 @@ const NEIGHBOURS = [
   [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1],
 ];
 
-function buildGrid(lang: Language, size: BoardSize): string[][] {
+/** The word data one language and board size needs, loaded on first use. */
+interface BoardData extends Dictionary {
+  letters: LetterTable;
+}
+
+async function loadBoardData(lang: Language, size: BoardSize): Promise<BoardData> {
+  const [dictionary, letters] = await Promise.all([
+    loadDictionary(lang, size),
+    loadLetterTable(lang, size),
+  ]);
+  return { ...dictionary, letters };
+}
+
+function buildGrid(size: BoardSize, letters: LetterTable): string[][] {
   const side = BOARD_DIMENSIONS[size];
   return Array.from({ length: side }, () =>
-    Array.from({ length: side }, () => randomLetter(lang, size)),
+    Array.from({ length: side }, () => randomLetter(letters)),
   );
 }
 
 /** A normal grid with `word` written along a random path of adjacent tiles. */
-function buildGridWithWord(lang: Language, size: BoardSize, word: string): string[][] {
-  const grid = buildGrid(lang, size);
-  const letters = [...word];
-  randomPath(grid.length, letters.length).forEach(({ row, col }, i) => {
-    grid[row][col] = letters[i];
+function buildGridWithWord(size: BoardSize, letters: LetterTable, word: string): string[][] {
+  const grid = buildGrid(size, letters);
+  const wordLetters = [...word];
+  randomPath(grid.length, wordLetters.length).forEach(({ row, col }, i) => {
+    grid[row][col] = wordLetters[i];
   });
   return grid;
 }
@@ -97,13 +110,12 @@ function pickSlugs(
 
 function toPlane(
   lang: Language,
-  size: BoardSize,
+  { slugs }: BoardData,
   plane: string[][],
   words: Set<string>,
   tries: number,
   extra?: Pick<Plane, "longWord">,
 ): Plane {
-  const { slugs } = getDictionary(lang, size);
   const wordList = [...words].sort(new Intl.Collator(lang).compare);
   return {
     plane,
@@ -116,41 +128,52 @@ function toPlane(
 }
 
 /** Points of one random standard board, with no retries. Used to measure MIN_POINTS. */
-export function randomPlanePoints(lang: Language, size: BoardSize): number {
-  const { words: dictionary } = getDictionary(lang, size);
-  return countPoints(findWords(buildGrid(lang, size), dictionary));
+export async function randomPlanePoints(lang: Language, size: BoardSize): Promise<number> {
+  const { words, letters } = await loadBoardData(lang, size);
+  return countPoints(findWords(buildGrid(size, letters), words));
 }
 
-function generateStandardPlane(lang: Language, size: BoardSize): Plane {
-  const { words: dictionary } = getDictionary(lang, size);
+function generateStandardPlane(lang: Language, size: BoardSize, data: BoardData): Plane {
   let best = { plane: [] as string[][], words: new Set<string>(), points: -1 };
   let tries = 0;
 
   while (tries < MAX_TRIES) {
     tries++;
-    const plane = buildGrid(lang, size);
-    const words = findWords(plane, dictionary);
+    const plane = buildGrid(size, data.letters);
+    const words = findWords(plane, data.words);
     const points = countPoints(words);
 
     if (points > best.points) best = { plane, words, points };
     if (points >= MIN_POINTS[size][lang]) break;
   }
 
-  return toPlane(lang, size, best.plane, best.words, tries);
+  return toPlane(lang, data, best.plane, best.words, tries);
 }
 
 // No retries for a points target: the long word alone (2^length) outweighs everything
 // else on the board many times over.
-function generateLongWordPlane(lang: Language, size: BoardSize): Plane {
-  const { words: dictionary } = getDictionary(lang, size);
-  const longWord = randomLongWord(lang, size);
-  const plane = buildGridWithWord(lang, size, longWord);
-  const words = findWords(plane, dictionary);
-  return toPlane(lang, size, plane, words, 1, { longWord });
+function generateLongWordPlane(
+  lang: Language,
+  size: BoardSize,
+  data: BoardData,
+  longWord: string,
+): Plane {
+  const plane = buildGridWithWord(size, data.letters, longWord);
+  const words = findWords(plane, data.words);
+  return toPlane(lang, data, plane, words, 1, { longWord });
 }
 
-export function generatePlane(lang: Language, size: BoardSize, mode: GameMode): Plane {
-  return mode === "longWord"
-    ? generateLongWordPlane(lang, size)
-    : generateStandardPlane(lang, size);
+/**
+ * Loads the word data for `lang` and `size` (only that, and only on first use), then builds
+ * a plane. The search itself is synchronous CPU work.
+ */
+export async function generatePlane(lang: Language, size: BoardSize, mode: GameMode): Promise<Plane> {
+  if (mode === "longWord") {
+    const [data, longWord] = await Promise.all([
+      loadBoardData(lang, size),
+      randomLongWord(lang, size),
+    ]);
+    return generateLongWordPlane(lang, size, data, longWord);
+  }
+  return generateStandardPlane(lang, size, await loadBoardData(lang, size));
 }

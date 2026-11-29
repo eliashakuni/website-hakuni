@@ -1,23 +1,27 @@
 import type { BoardSize } from "./boardSizes";
-import enHuge from "./data/en/huge/longest-words.json";
-import enLarge from "./data/en/large/longest-words.json";
-import enStandard from "./data/en/standard/longest-words.json";
-import fiHuge from "./data/fi/huge/longest-words.json";
-import fiLarge from "./data/fi/large/longest-words.json";
-import fiStandard from "./data/fi/standard/longest-words.json";
-import svHuge from "./data/sv/huge/longest-words.json";
-import svLarge from "./data/sv/large/longest-words.json";
-import svStandard from "./data/sv/standard/longest-words.json";
 import type { Language } from "./languages";
 
-/** The longest words that fit on each board size, for the long-word mode. */
-const longWords: Record<Language, Record<BoardSize, readonly string[]>> = {
-  fi: { standard: fiStandard, large: fiLarge, huge: fiHuge },
-  sv: { standard: svStandard, large: svLarge, huge: svHuge },
-  en: { standard: enStandard, large: enLarge, huge: enHuge },
+// The longest words that fit on each board size, for the long-word mode. Dynamic imports
+// so only the list a board needs is loaded (see lib/dictionary.ts).
+const longWordLoaders: Record<Language, Record<BoardSize, () => Promise<{ default: string[] }>>> = {
+  fi: {
+    standard: () => import("./data/fi/standard/longest-words.json"),
+    large: () => import("./data/fi/large/longest-words.json"),
+    huge: () => import("./data/fi/huge/longest-words.json"),
+  },
+  sv: {
+    standard: () => import("./data/sv/standard/longest-words.json"),
+    large: () => import("./data/sv/large/longest-words.json"),
+    huge: () => import("./data/sv/huge/longest-words.json"),
+  },
+  en: {
+    standard: () => import("./data/en/standard/longest-words.json"),
+    large: () => import("./data/en/large/longest-words.json"),
+    huge: () => import("./data/en/huge/longest-words.json"),
+  },
 };
 
-export function randomLongWord(lang: Language, size: BoardSize): string {
-  const words = longWords[lang][size];
+export async function randomLongWord(lang: Language, size: BoardSize): Promise<string> {
+  const words = (await longWordLoaders[lang][size]()).default;
   return words[Math.floor(Math.random() * words.length)];
 }

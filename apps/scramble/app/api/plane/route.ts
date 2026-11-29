@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { BOARD_SIZES, DEFAULT_BOARD_SIZE, isBoardSize } from "@/lib/boardSizes";
 import { db as maybeDb } from "@/lib/db/client";
 import { DEFAULT_GAME_MODE, GAME_MODES, isGameMode } from "@/lib/gameModes";
-import { generatePlane, type Plane } from "@/lib/generatePlane";
+import type { Plane } from "@/lib/generatePlane";
 import { isLanguage, LANGUAGES } from "@/lib/languages";
 import { claimReadyRow, maintainPool, type PoolKey, regenerateRow } from "@/lib/planePool";
 
@@ -62,6 +62,11 @@ export async function GET(request: Request) {
     }
   }
 
-  result ??= generatePlane(lang, size, mode);
+  if (!result) {
+    // The pool was empty or the database unavailable. Only this path makes the request wait
+    // for the generator and its word data; the import is dynamic for the pooled path's sake.
+    const { generatePlane } = await import("@/lib/generatePlane");
+    result = await generatePlane(lang, size, mode);
+  }
   return Response.json(result);
 }

@@ -94,8 +94,9 @@ if (isMainThread) {
     process.exit(1);
   });
 } else {
-  parentPort!.on("message", ({ lang, size, count }: Task) => {
-    const points = Array.from({ length: count }, () => randomPlanePoints(lang, size));
+  parentPort!.on("message", async ({ lang, size, count }: Task) => {
+    const points: number[] = [];
+    for (let i = 0; i < count; i++) points.push(await randomPlanePoints(lang, size));
     parentPort!.postMessage({ lang, size, points });
   });
 }

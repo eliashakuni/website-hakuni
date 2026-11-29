@@ -1,14 +1,4 @@
 import type { BoardSize } from "./boardSizes";
-import enSlugs from "./data/en/slugs.json";
-import enHuge from "./data/en/huge/words.json";
-import enLarge from "./data/en/large/words.json";
-import enStandard from "./data/en/standard/words.json";
-import fiHuge from "./data/fi/huge/words.json";
-import fiLarge from "./data/fi/large/words.json";
-import fiStandard from "./data/fi/standard/words.json";
-import svHuge from "./data/sv/huge/words.json";
-import svLarge from "./data/sv/large/words.json";
-import svStandard from "./data/sv/standard/words.json";
 import type { Language } from "./languages";
 
 export interface Dictionary {
@@ -18,24 +8,37 @@ export interface Dictionary {
   slugs?: Readonly<Record<string, string>>;
 }
 
-const dictionaries: Record<Language, Record<BoardSize, Dictionary>> = {
+type Load<T> = () => Promise<{ default: T }>;
+
+// Dynamic imports, one per file, so the bundler splits each list into its own chunk and
+// only the list a board needs is loaded, the first time it's needed. The word lists are
+// large (about 2 MB each), and loading them all would slow every cold start.
+const wordLoaders: Record<Language, Record<BoardSize, Load<string[]>>> = {
   fi: {
-    standard: { words: fiStandard },
-    large: { words: fiLarge },
-    huge: { words: fiHuge },
+    standard: () => import("./data/fi/standard/words.json"),
+    large: () => import("./data/fi/large/words.json"),
+    huge: () => import("./data/fi/huge/words.json"),
   },
   sv: {
-    standard: { words: svStandard },
-    large: { words: svLarge },
-    huge: { words: svHuge },
+    standard: () => import("./data/sv/standard/words.json"),
+    large: () => import("./data/sv/large/words.json"),
+    huge: () => import("./data/sv/huge/words.json"),
   },
   en: {
-    standard: { words: enStandard, slugs: enSlugs },
-    large: { words: enLarge, slugs: enSlugs },
-    huge: { words: enHuge, slugs: enSlugs },
+    standard: () => import("./data/en/standard/words.json"),
+    large: () => import("./data/en/large/words.json"),
+    huge: () => import("./data/en/huge/words.json"),
   },
 };
 
-export function getDictionary(lang: Language, size: BoardSize): Dictionary {
-  return dictionaries[lang][size];
+const slugLoaders: Partial<Record<Language, Load<Record<string, string>>>> = {
+  en: () => import("./data/en/slugs.json"),
+};
+
+export async function loadDictionary(lang: Language, size: BoardSize): Promise<Dictionary> {
+  const [words, slugs] = await Promise.all([
+    wordLoaders[lang][size]().then((m) => m.default),
+    slugLoaders[lang]?.().then((m) => m.default),
+  ]);
+  return { words, ...(slugs && { slugs }) };
 }

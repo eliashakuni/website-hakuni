@@ -3,7 +3,6 @@ import type { BoardSize } from "./boardSizes";
 import type { Db } from "./db/client";
 import { planes } from "./db/schema";
 import type { GameMode } from "./gameModes";
-import { generatePlane } from "./generatePlane";
 import type { Language } from "./languages";
 
 /** Which pool a plane belongs to: one per language, board size and game mode. */
@@ -57,7 +56,10 @@ async function claimStaleRow(db: Db, { lang, size, mode }: PoolKey) {
 }
 
 export async function regenerateRow(db: Db, id: string, { lang, size, mode }: PoolKey) {
-  const { plane, wordList, slugs, tries, points, longWord } = generatePlane(lang, size, mode);
+  // Imported here rather than at the top so that serving a plane from the pool never loads
+  // the generator or its word data. Regeneration runs in after(), once the response is sent.
+  const { generatePlane } = await import("./generatePlane");
+  const { plane, wordList, slugs, tries, points, longWord } = await generatePlane(lang, size, mode);
   await db
     .update(planes)
     .set({
